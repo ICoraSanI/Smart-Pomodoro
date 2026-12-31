@@ -13,3 +13,17 @@ Version 2.1.0 restores unfinished sessions paused, preserves progress when you e
 This build works offline. New Google and Microsoft sign-ins and automatic updates require a configured build.
 
 [Release notes](https://github.com/ICoraSanI/Smart-Pomodoro/releases/tag/v2.1.0) · [All downloads](https://github.com/ICoraSanI/Smart-Pomodoro/releases) · [MIT license](LICENSE) · [Third-party notices](licenses/README.md)
+
+## Build from source
+
+On Windows x64, install the .NET 10 SDK and run these commands from the repository root in PowerShell.
+
+~~~powershell
+dotnet restore checks --locked-mode
+dotnet build SmartPomodoro.slnx -c Release --no-restore
+dotnet run --project checks --no-build -c Release
+~~~
+
+The Windows app is in [v2](v2), the checks are in [checks](checks), and the original Rust version is in [src](src). For an isolated run, pass a new folder to the app with `--data-dir`. Use the sidebar Exit command to close the app first.
+
+[Build and packaging](v2/Development.md) · [Test results](v2/Testing.md) · [Owner setup](OWNER_SETUP_GUIDE.md) · [Changes](CHANGELOG.md)

@@ -1,0 +1,80 @@
+name: Windows release candidate
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    environment: release
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Locate Inno Setup
+        shell: pwsh
+        run: |
+          $iscc = Get-ChildItem 'C:\Program Files','C:\Program Files (x86)' -Filter ISCC.exe -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (!$iscc) { throw 'Install an approved Inno Setup compiler on the runner.' }
+          "ISCC=$($iscc.FullName)" >> $env:GITHUB_ENV
+      - name: Build and verify Windows installer
+        shell: pwsh
+        env:
+          PUBLIC_KEY: ${{ vars.UPDATE_PUBLIC_KEY }}
+          PUBLISHER: ${{ vars.PUBLISHER_SHA256 }}
+          CALENDAR_CONFIG: ${{ secrets.CALENDAR_PUBLIC_JSON }}
+          SIGNING_PFX: ${{ secrets.SIGNING_PFX_BASE64 }}
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:PUBLIC_KEY) { Set-Content v2/update-public.pem $env:PUBLIC_KEY }
+          if ($env:PUBLISHER) { Set-Content v2/publisher.sha256 $env:PUBLISHER }
+          if ($env:CALENDAR_CONFIG) { Set-Content v2/calendar-public.json $env:CALENDAR_CONFIG }
+          try {
+            if ($env:SIGNING_PFX) {
+              $certificate = [Security.Cryptography.X509Certificates.X509CertificateLoader]::LoadPkcs12(
+                [Convert]::FromBase64String($env:SIGNING_PFX), $env:SIGNING_PASSWORD,
+                [Security.Cryptography.X509Certificates.X509KeyStorageFlags]::UserKeySet)
+              $store = [Security.Cryptography.X509Certificates.X509Store]::new('My','CurrentUser')
+              $store.Open('ReadWrite')
+              $store.Add($certificate)
+              $env:SMARTPOMODORO_CERT = $certificate.Thumbprint
+              $env:SMARTPOMODORO_SIGNTOOL = (Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe' | Sort-Object FullName -Descending | Select-Object -First 1).FullName
+              if (!$env:SMARTPOMODORO_SIGNTOOL -or $certificate.GetCertHashString('SHA256') -ne $env:PUBLISHER) { throw 'Check publisher and Windows SDK.' }
+            }
+            ./v2/Build.ps1 -Compiler $env:ISCC -TestBuild
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            ./v2/TestInstaller.ps1
+            Copy-Item CHANGELOG.md dist/ReleaseNotes.md
+          } finally {
+            if ($store) { $store.Remove($certificate); $store.Close(); $certificate.Dispose() }
+          }
+      - name: Sign release metadata when configured
+        shell: pwsh
+        env:
+          PRIVATE_KEY: ${{ secrets.UPDATE_PRIVATE_KEY }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (!$env:PRIVATE_KEY) { exit 0 }
+          $version = ([xml](Get-Content -Raw v2/SmartPomodoro.csproj)).Project.PropertyGroup.Version
+          $installer = "dist/SmartPomodoro-$version-Setup.exe"
+          if ((Get-AuthenticodeSignature $installer).Status -ne 'Valid') { throw 'A trusted Authenticode signature is required.' }
+          $private = Join-Path $env:RUNNER_TEMP 'release-signing.pem'
+          try {
+            Set-Content -LiteralPath $private -Value $env:PRIVATE_KEY
+            ./v2/SignUpdate.ps1 -PrivateKey $private -Version $version -Notes (Get-Content -Raw CHANGELOG.md)
+            openssl dgst -sha256 -verify v2/update-public.pem -signature dist/update.sig dist/update.json
+            if ($LASTEXITCODE) { throw 'Signature verification failed.' }
+          } finally { Remove-Item -LiteralPath $private -ErrorAction SilentlyContinue }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Windows-candidate
+          path: |
+            dist/SmartPomodoro-*-Setup.exe
+            !dist/SmartPomodoro-Test-Setup.exe
+            dist/SHA256.txt
+            dist/ReleaseNotes.md
+            dist/update.*

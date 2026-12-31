@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <ApplicationIcon>../app_icon.ico</ApplicationIcon>
+    <Version>2.1.0</Version>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Win32" Version="11.3.12"/>
+    <PackageReference Include="Avalonia.Skia" Version="11.3.12"/>
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.12"/>
+    <PackageReference Include="Microsoft.Data.Sqlite.Core" Version="10.0.5"/>
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.2"/>
+    <PackageReference Include="NAudio.WinMM" Version="2.2.1"/>
+    <PackageReference Include="Dapper" Version="2.1.66"/>
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.5"/>
+    <EmbeddedResource Include="update-public.pem" LogicalName="update-public.pem" Condition="Exists('update-public.pem')"/>
+    <EmbeddedResource Include="publisher.sha256" LogicalName="publisher.sha256" Condition="Exists('publisher.sha256')"/>
+    <None Update="calendar-public.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>
+    <Content Include="audio/*.wav" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>
+    <EmbeddedResource Include="../src/schema.sql" LogicalName="legacy.sql"/>
+    <EmbeddedResource Include="../app_icon.ico" LogicalName="icon"/>
+  </ItemGroup>
+</Project>

@@ -1,0 +1,3 @@
+# Migration
+
+The 2.1.0 source keeps schema version 2 and the installer AppId, user database paths and original Rust migration. Added keys are ordinary preferences. New Waiting status in checkpoint JSON is not supported by the old UI; finish/stop an active plan before downgrade and keep a verified backup. No production data was accessed. Synthetic Rust migration and a separate 2.0.0 to 2.1.0 test installation passed. The test profile database hash survived upgrade, repeat installation and uninstall. Imported audio files live in the profile audio folder. Keep that folder with a separate copy of the database backup.
